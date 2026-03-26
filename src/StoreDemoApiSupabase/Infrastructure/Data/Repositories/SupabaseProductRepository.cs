@@ -1,3 +1,4 @@
+using Supabase.Postgrest;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 using StoreDemoApiSupabase.Application.Interfaces;
@@ -45,32 +46,37 @@ public static class ProductMapper
     };
 }
 
-public class SupabaseProductRepository(Supabase.Client client) : IProductRepository
+public class SupabaseProductRepository(ISupabaseClientFactory clientFactory) : IProductRepository
 {
-    private readonly Supabase.Client _client = client;
+    private Supabase.Client Client => clientFactory.GetClient();
 
-  public async Task<IEnumerable<Product>> GetAllAsync(CancellationToken ct = default)
+  public async Task<IEnumerable<Product>> GetAllAsync(int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
-        var response = await _client.From<ProductModel>().Select("*").Get();
+        var from = (page - 1) * pageSize;
+        var response = await Client.From<ProductModel>()
+            .Select("id, name, price, description, created_at")
+            .Range(from, from + pageSize - 1)
+            .Order("created_at", Constants.Ordering.Descending)
+            .Get();
         return response.Models.Select(m => m.ToDomain());
     }
 
     public async Task<Product?> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        var response = await _client.From<ProductModel>().Where(m => m.Id == id).Single();
+        var response = await Client.From<ProductModel>().Where(m => m.Id == id).Single();
         return response?.ToDomain();
     }
 
     public async Task<Product> CreateAsync(Product product, CancellationToken ct = default)
     {
         var model = product.ToModel();
-        var response = await _client.From<ProductModel>().Insert(model);
+        var response = await Client.From<ProductModel>().Insert(model);
         return response.Models.First().ToDomain();
     }
 
     public async Task<Product?> UpdateAsync(int id, Product product, CancellationToken ct = default)
     {
-        var response = await _client.From<ProductModel>().Where(m => m.Id == id).Single();
+        var response = await Client.From<ProductModel>().Where(m => m.Id == id).Single();
         if (response == null) return null;
 
         response.Name = product.Name;
@@ -83,7 +89,7 @@ public class SupabaseProductRepository(Supabase.Client client) : IProductReposit
 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
-        var response = await _client.From<ProductModel>().Where(m => m.Id == id).Single();
+        var response = await Client.From<ProductModel>().Where(m => m.Id == id).Single();
         if (response == null) return false;
 
         await response.Delete<ProductModel>();

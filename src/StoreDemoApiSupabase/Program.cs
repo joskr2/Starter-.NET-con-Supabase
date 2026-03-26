@@ -21,6 +21,7 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionMiddleware>();
+app.UseCors();
 
 if (app.Environment.IsDevelopment())
 {
@@ -29,6 +30,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapProductEndpoints();
+
+app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))
+    .WithName("HealthCheck")
+    .WithTags("Health");
 
 app.MapAuthEndpoints();
 

@@ -67,6 +67,8 @@ Esta API proporciona un sistema de gestión de productos (CRUD completo) con aut
 | **FluentValidation** | Validación robusta y mantenible |
 | **Unit Tests** | 6 tests de ejemplo con xUnit y Moq |
 
+> **Note:** The test project requires `dotnet restore` before running tests.
+
 ---
 
 ## 2. Architecture - Full Explanation
@@ -2512,6 +2514,22 @@ Actualiza `appsettings.json`:
 }
 ```
 
+Alternatively, use environment variables (recommended for production):
+```bash
+export SUPABASE_URL="http://127.0.0.1:54321"
+export SUPABASE_KEY="tu-key-de-supabase"
+```
+
+In `appsettings.json`, reference them:
+```json
+{
+  "Supabase": {
+    "Url": "${SUPABASE_URL}",
+    "Key": "${SUPABASE_KEY}"
+  }
+}
+```
+
 **Opción B: Cloud Supabase**
 1. Ve a https://supabase.com
 2. Crea un proyecto
@@ -2583,6 +2601,11 @@ info: Microsoft.Hosting.Lifetime[14]
       Now listening on: http://localhost:5000
 info: Serilog.Extensions.Hosting[5]
       HTTP GET /swagger/index.html responded 200
+```
+
+**Health Check:**
+```bash
+curl http://localhost:5000/health
 ```
 
 ### Step 5: Test the API
@@ -3457,6 +3480,141 @@ CREATE TABLE IF NOT EXISTS public.products (
    rm -rf src/StoreDemoApiSupabase/obj src/StoreDemoApiSupabase/bin
    dotnet build
    ```
+
+---
+
+## 21. Security & Performance Improvements Applied
+
+This section documents the security and performance improvements made to make this project production-ready.
+
+### Authentication & Authorization
+
+#### RequireAuthFilter
+All mutation endpoints (POST, PUT, DELETE) are protected by `RequireAuthFilter`:
+
+```csharp
+// In ProductEndpoints.cs
+group.MapPost("/", async (...) => ...)
+    .RequireAuth();  // Requires valid Supabase session
+
+group.MapPut("/{id:int}", async (...) => ...)
+    .RequireAuth();
+
+group.MapDelete("/{id:int}", async (...) => ...)
+    .RequireAuth();
+```
+
+#### How It Works
+1. `RequireAuthFilter` extracts the `Authorization: Bearer <token>` header
+2. Validates the token against Supabase
+3. Returns `401 Unauthorized` if invalid or missing
+4. Allows request to proceed if valid
+
+### Async Initialization Pattern
+
+The Supabase client is initialized asynchronously using `IHostedService` to avoid blocking:
+
+```csharp
+// SupabaseInitializeService.cs
+public class SupabaseInitializeService : IHostedService
+{
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await _client.InitializeAsync();
+    }
+}
+```
+
+**Why?** `.GetAwaiter().GetResult()` on async code can cause deadlocks in ASP.NET Core.
+
+### Factory Pattern for Supabase Client
+
+Instead of injecting `Supabase.Client` directly, we use a factory:
+
+```csharp
+public interface ISupabaseClientFactory
+{
+    Client GetClient();
+}
+```
+
+**Why?**
+- Better testability (mock the factory)
+- Clearer dependency injection
+- Follows Interface Segregation Principle
+
+### Pagination
+
+All list endpoints support pagination:
+
+```
+GET /products?page=1&pageSize=20
+```
+
+**Response:**
+```json
+{
+  "items": [...],
+  "page": 1,
+  "pageSize": 20
+}
+```
+
+### Input Validation
+
+Domain entities include factory methods with validation:
+
+```csharp
+public static Product Create(string name, decimal price, string? description)
+{
+    if (string.IsNullOrWhiteSpace(name))
+        throw new ArgumentException("Name is required");
+    if (price < 0)
+        throw new ArgumentException("Price cannot be negative");
+    // ...
+}
+```
+
+### Health Check Endpoint
+
+A `/health` endpoint is available for monitoring:
+
+```
+GET /health
+```
+
+**Response:**
+```json
+{
+  "status": "healthy",
+  "timestamp": "2025-03-26T12:00:00Z"
+}
+```
+
+### Environment Variables
+
+Credentials should be provided via environment variables:
+
+```bash
+export SUPABASE_URL="https://your-project.supabase.co"
+export SUPABASE_KEY="your-anon-key"
+```
+
+In `appsettings.json`:
+```json
+{
+  "Supabase": {
+    "Url": "${SUPABASE_URL}",
+    "Key": "${SUPABASE_KEY}"
+  }
+}
+```
+
+### Security Headers
+
+- CORS configured for cross-origin requests
+- Exception middleware returns RFC 7807 ProblemDetails
+- No stack traces in production responses
 
 ---
 

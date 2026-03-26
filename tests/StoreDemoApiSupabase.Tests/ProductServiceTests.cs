@@ -1,3 +1,11 @@
+using Microsoft.Extensions.Logging;
+using Moq;
+using StoreDemoApiSupabase.Application.DTOs;
+using StoreDemoApiSupabase.Application.Interfaces;
+using StoreDemoApiSupabase.Application.Services;
+using StoreDemoApiSupabase.Domain.Entities;
+using Xunit;
+
 namespace StoreDemoApiSupabase.Tests;
 
 public class ProductServiceTests
@@ -20,7 +28,7 @@ public class ProductServiceTests
         {
             new() { Id = 1, Name = "Cerveza", Price = 10m, CreatedAt = DateTime.UtcNow }
         };
-        _mockRepo.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+        _mockRepo.Setup(r => r.GetAllAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(products);
 
         var result = await _sut.GetAllAsync();

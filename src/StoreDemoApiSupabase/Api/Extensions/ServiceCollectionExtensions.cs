@@ -4,6 +4,7 @@ using StoreDemoApiSupabase.Application.Interfaces;
 using StoreDemoApiSupabase.Application.Services;
 using StoreDemoApiSupabase.Application.Validators;
 using StoreDemoApiSupabase.Configuration;
+using StoreDemoApiSupabase.Infrastructure.Data;
 using StoreDemoApiSupabase.Infrastructure.Data.Repositories;
 
 namespace StoreDemoApiSupabase.Api.Extensions;
@@ -18,9 +19,8 @@ public static class ServiceCollectionExtensions
         var supabaseOptions = configuration.GetSection(SupabaseOptions.SectionName).Get<SupabaseOptions>();
 
         var client = new Supabase.Client(supabaseOptions.Url, supabaseOptions.Key);
-        client.InitializeAsync().GetAwaiter().GetResult();
-
-        services.AddSingleton(client);
+        services.AddSingleton<ISupabaseClientFactory>(new SupabaseClientFactory(client));
+        services.AddHostedService<SupabaseInitializeService>();
 
         services.AddScoped<IProductRepository, SupabaseProductRepository>();
         services.AddScoped<IProductService, ProductService>();
@@ -28,6 +28,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
         services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
+
+        services.AddCors(options =>
+        {
+            options.AddDefaultPolicy(policy =>
+            {
+                policy.AllowAnyOrigin()
+                      .AllowAnyMethod()
+                      .AllowAnyHeader();
+            });
+        });
 
         return services;
     }
