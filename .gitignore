@@ -1,0 +1,156 @@
+# ===========================================
+# .NET / C# Project
+# ===========================================
+
+## .NET build outputs
+bin/
+obj/
+out/
+
+## IDE and Editors
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+## User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+## Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+## Visual Studio files
+.vs/
+*.userprefs
+*.suo
+*.user
+*.sln.docstates
+
+## JetBrains Rider
+.idea/
+*.sln.iml
+
+## Visual Studio Code
+.vscode/
+
+## NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.nuget.props
+*.nuget.targets
+
+## MSTest test results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+
+## NUnit
+TestResult.xml
+nunit-*.xml
+
+## Dotnet CLI complete
+global.json
+
+# ===========================================
+# Supabase / Backend
+# ===========================================
+
+## Supabase local development
+.supabase/
+**/supabase/.branches
+**/supabase/temp
+
+## Database files
+*.db
+*.sqlite
+*.sqlite3
+
+## Logs
+logs/
+*.log
+
+# ===========================================
+# Secrets and Credentials
+# ===========================================
+
+## appsettings with real credentials - DO NOT COMMIT
+appsettings.*.local.json
+appsettings.*.override.json
+appsettings.*.secret.json
+
+## Environment files
+.env
+.env.*
+!.env.example
+
+## secrets.json (ASP.NET Core)
+secrets.json
+
+# ===========================================
+# General
+# ===========================================
+
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+## OS generated
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.lnk
+
+## Static files (if any are generated locally)
+wwwroot/css/
+wwwroot/js/
+wwwroot/lib/
+
+# ===========================================
+# Testing
+# ===========================================
+
+[Tt]est/
+[Bb]uild/
+coverage/
+*.coverage
+*.coveragexml
+
+## NCrunch
+.*crunch*
+.ncrunch*
+nCrunchTemp_*
+
+# ===========================================
+# Misc
+# ===========================================
+
+*.tmp
+.vs/
+node_modules/

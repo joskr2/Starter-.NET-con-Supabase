@@ -1,0 +1,82 @@
+### ============================================
+### STORE DEMO API SUPABASE - HTTP TEST FILE
+### ============================================
+
+### ============================================
+### AUTH - REGISTER
+### ============================================
+POST http://localhost:5000/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "Test123!",
+  "name": "Test User"
+}
+
+### ============================================
+### AUTH - LOGIN
+### ============================================
+POST http://localhost:5000/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "Test123!"
+}
+
+### ============================================
+### AUTH - LOGOUT
+### NOTE: Requires access_token from login response
+### Copy access_token from login response and use below
+### ============================================
+# @access_token = YOUR_ACCESS_TOKEN_HERE
+POST http://localhost:5000/auth/logout
+Authorization: Bearer {{access_token}}
+
+### ============================================
+### AUTH - GET CURRENT USER
+### NOTE: Requires access_token from login response
+### ============================================
+# @access_token = YOUR_ACCESS_TOKEN_HERE
+GET http://localhost:5000/auth/me
+Authorization: Bearer {{access_token}}
+
+### ============================================
+### PRODUCTS - GET ALL
+### ============================================
+GET http://localhost:5000/products
+
+### ============================================
+### PRODUCTS - GET BY ID
+### ============================================
+GET http://localhost:5000/products/1
+
+### ============================================
+### PRODUCTS - CREATE (without auth)
+### ============================================
+POST http://localhost:5000/products
+Content-Type: application/json
+
+{
+  "name": "Cerveza IPA",
+  "price": 8.50,
+  "description": "Indian Pale Ale"
+}
+
+### ============================================
+### PRODUCTS - UPDATE
+### ============================================
+PUT http://localhost:5000/products/1
+Content-Type: application/json
+
+{
+  "name": "Cerveza IPA Actualizada",
+  "price": 9.99,
+  "description": "Indian Pale Ale - edition"
+}
+
+### ============================================
+### PRODUCTS - DELETE
+### ============================================
+DELETE http://localhost:5000/products/1

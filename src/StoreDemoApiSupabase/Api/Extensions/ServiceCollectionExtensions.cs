@@ -1,0 +1,34 @@
+using FluentValidation;
+using StoreDemoApiSupabase.Application.DTOs.Auth;
+using StoreDemoApiSupabase.Application.Interfaces;
+using StoreDemoApiSupabase.Application.Services;
+using StoreDemoApiSupabase.Application.Validators;
+using StoreDemoApiSupabase.Configuration;
+using StoreDemoApiSupabase.Infrastructure.Data.Repositories;
+
+namespace StoreDemoApiSupabase.Api.Extensions;
+
+public static class ServiceCollectionExtensions
+{
+    public static IServiceCollection AddApplicationServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<SupabaseOptions>(
+            configuration.GetSection(SupabaseOptions.SectionName));
+
+        var supabaseOptions = configuration.GetSection(SupabaseOptions.SectionName).Get<SupabaseOptions>();
+
+        var client = new Supabase.Client(supabaseOptions.Url, supabaseOptions.Key);
+        client.InitializeAsync().GetAwaiter().GetResult();
+
+        services.AddSingleton(client);
+
+        services.AddScoped<IProductRepository, SupabaseProductRepository>();
+        services.AddScoped<IProductService, ProductService>();
+
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
+        services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
+
+        return services;
+    }
+}
