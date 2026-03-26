@@ -18,6 +18,11 @@ public static class ServiceCollectionExtensions
 
         var supabaseOptions = configuration.GetSection(SupabaseOptions.SectionName).Get<SupabaseOptions>();
 
+        if (string.IsNullOrEmpty(supabaseOptions?.Url))
+            throw new InvalidOperationException("Supabase:Url configuration is required");
+        if (string.IsNullOrEmpty(supabaseOptions?.Key))
+            throw new InvalidOperationException("Supabase:Key configuration is required");
+
         var client = new Supabase.Client(supabaseOptions.Url, supabaseOptions.Key);
         services.AddSingleton<ISupabaseClientFactory>(new SupabaseClientFactory(client));
         services.AddHostedService<SupabaseInitializeService>();

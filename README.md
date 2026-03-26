@@ -1,7 +1,7 @@
 # 🚀 StoreDemoApiSupabase: Documentación Técnica
 **API REST Moderna con .NET 10, Clean Architecture y Supabase**
 
-Este proyecto es una plantilla (*starter template*) diseñada para crear APIs escalables, testeables y fáciles de mantener, implementando las mejores prácticas de la industria.
+Este proyecto es una plantilla (*starter template*) diseñada para crear APIs escalables, testeables y fáciles de mantener, implementando las mejores prácticas de la industria de software.
 
 ---
 
@@ -10,164 +10,174 @@ Sistema de gestión de productos (CRUD) con autenticación de usuarios.
 - **Clean Architecture:** Separación estricta de responsabilidades (Dominio, Aplicación, Infraestructura, API).
 - **.NET 10 Minimal APIs:** Endpoints de alto rendimiento con código mínimo.
 - **Supabase:** Backend-as-a-Service (PostgreSQL + Autenticación + Seguridad RLS).
-- **Patrones Modernos:** FluentValidation (filtros automáticos), Manejo global de excepciones (RFC 7807), C# Primary Constructors, Records inmutables.
+- **Patrones Modernos:** FluentValidation (filtros automáticos), Manejo global de excepciones (RFC 7807), C# 12/14 Primary Constructors, Records inmutables.
 - **Observabilidad:** Logging estructurado con Serilog.
 - **Documentación Interactiva:** Integración con Scalar y OpenAPI.
 
 ---
 
-## 2. Arquitectura Limpia (Clean Architecture) y Flujo
+## 2. Arquitectura Limpia (Clean Architecture)
 
-La regla de oro: **Las dependencias siempre apuntan hacia adentro.** La lógica de negocio no sabe nada de bases de datos ni de HTTP.
+La regla de oro de esta arquitectura es: **Las dependencias siempre apuntan hacia adentro.** La lógica de negocio no sabe nada de bases de datos ni de HTTP.
 
-### Flujo de un Request:
+### Flujo de una Petición (Request):
 1. **API (Endpoint):** Recibe la petición HTTP y el JSON.
-2. **Validación (Filtro):** `FluentValidationFilter` intercepta. Si es inválido, devuelve `400 Bad Request`.
+2. **Validación (Filtro):** `FluentValidationFilter` intercepta. Si los datos son inválidos, devuelve `400 Bad Request` automáticamente.
 3. **Aplicación (Servicio):** Convierte el DTO (ej. `CreateProductRequest`) a Entidad de Dominio (`Product`) y ejecuta la lógica de negocio.
-4. **Infraestructura (Repositorio):** Transforma la Entidad al modelo de base de datos (`ProductModel`) y usa Supabase SDK para guardar.
+4. **Infraestructura (Repositorio):** Transforma la Entidad al modelo de base de datos (`ProductModel`) y usa Supabase SDK para guardar la información.
 5. **Respuesta:** Viaja de vuelta transformándose de nuevo a DTO (`ProductResponse`).
 
----
-
-## 3. Desglose del Código por Capas
-
-### A. Capa de Dominio (`Domain/Entities/`)
-El núcleo. **Objetos puros de C# (POCO)** sin atributos de framework ni dependencias externas.
-*   **`Product.cs` / `User.cs`**: Representan las entidades del negocio (Id, Nombre, Precio, etc.).
-
-### B. Capa de Aplicación (`Application/`)
-Contiene los casos de uso, abstracciones (interfaces) y transferencia de datos.
-*   **DTOs (`DTOs/`)**: Tipos `record` (inmutables) para mover datos. Ej: `RegisterRequest`, `LoginRequest`, `ProductResponse`. Permiten validación estricta de lo que entra/sale sin exponer la entidad real.
-*   **Interfaces (`Interfaces/`)**: Contratos que definen *qué* debe hacerse. Ej: `IProductService`, `IProductRepository`. Permiten la inyección de dependencias y el testing (mocking).
-*   **Servicios (`Services/ProductService.cs`)**: Orquestan la lógica. Inyectan interfaces (`IProductRepository`), mapean entre DTOs y Entidades, y registran logs.
-*   **Validadores (`Validators/`)**: Clases de **FluentValidation** (ej. `CreateProductRequestValidator`). Separar las reglas del modelo facilita su reutilización y testing.
-
-### C. Capa de Infraestructura (`Infrastructure/`)
-Implementa las interfaces de Aplicación. Sabe *cómo* hablar con sistemas externos.
-*   **`SupabaseProductRepository.cs`**:
-    *   Define `ProductModel` con atributos específicos de Supabase (`[Table("products")]`, `[PrimaryKey]`).
-    *   Usa un *Mapper* para convertir entre `ProductModel` (BD) y `Product` (Dominio).
-    *   Ejecuta las operaciones reales usando `Supabase.Client`.
-
-### D. Capa API (`Api/`)
-Punto de entrada de la aplicación HTTP.
-*   **`Program.cs`**: Configura la inyección de dependencias (DI), Serilog, Middlewares y arranca el servidor.
-*   **Endpoints (`Endpoints/ProductEndpoints.cs`)**: Usa `MapGroup("/products")` de Minimal APIs. Vincula rutas con funciones delegadas y aplica filtros (`.AddFluentValidationFilter()`, `.RequireAuth()`).
-*   **Filtro de Validación (`FluentValidationFilter.cs`)**: Un `IEndpointFilter` que valida automáticamente cualquier DTO entrante.
-*   **`ExceptionMiddleware.cs`**: Atrapa errores globales no manejados, los registra con Serilog y devuelve un `ProblemDetails` estándar (ej. `KeyNotFoundException` se convierte en HTTP 404).
+### Desglose por Capas
+* **A. Dominio (`Domain/`):** Objetos puros de C# (POCO). Entidades del negocio sin dependencias externas (`Product.cs`, `User.cs`).
+* **B. Aplicación (`Application/`):** Contratos (Interfaces), DTOs (Records inmutables), Servicios (Lógica de orquestación) y Validadores (FluentValidation).
+* **C. Infraestructura (`Infrastructure/`):** Implementaciones concretas. Aquí vive `SupabaseProductRepository.cs` y los *Mappers* de base de datos.
+* **D. API (`Api/`):** Punto de entrada HTTP. Configuración de Inyección de Dependencias (DI), Middlewares de errores, y los Endpoints agrupados (`MapGroup`).
 
 ---
 
-## 4. Tecnologías y Patrones de Diseño Avanzados
+## 3. Tecnologías y Patrones de Diseño Avanzados
 
-### Autenticación con Supabase (JWT)
-1.  **Registro/Login**: El cliente llama a `/auth/login`. `AuthService` contacta a Supabase.
-2.  **Respuesta**: Supabase genera un `AccessToken` (JWT) y un `RefreshToken`.
-3.  **Autorización**: El cliente envía el JWT en el Header `Authorization: Bearer <token>`.
-4.  **Protección de Endpoints**: Se utiliza el método `.RequireAuth()` en las rutas de mutación (POST, PUT, DELETE) que intercepta el request y valida la sesión activa con Supabase.
-
-### Seguridad y Rendimiento (Mejoras aplicadas)
-*   **Inicialización Asíncrona**: El cliente de Supabase se carga en un `IHostedService` en segundo plano para evitar bloqueos (deadlocks) en el arranque.
-*   **Factory Pattern**: Se inyecta Supabase mediante una fábrica (`ISupabaseClientFactory`) para mejorar el testing.
-*   **Configuración Tipada (IOptions)**: Las credenciales se leen desde variables de entorno a una clase fuertemente tipada en lugar de leer cadenas directamente.
-*   **Paginación integrada**: Las listas devuelven objetos estructurados con `page`, `pageSize` e `items`.
+*   **Autenticación con Supabase (JWT):** El login devuelve un JWT (`AccessToken`). Los endpoints protegidos usan `.RequireAuth()` para interceptar y validar este token contra la sesión de Supabase.
+*   **Inicialización Asíncrona:** El cliente de Supabase se carga en un `IHostedService` en segundo plano para evitar bloqueos (deadlocks) en el arranque de la API.
+*   **Factory Pattern:** Se inyecta Supabase mediante una fábrica (`ISupabaseClientFactory`) para facilitar las pruebas unitarias (Mocking).
+*   **Configuración Tipada (IOptions):** Las credenciales de Supabase se validan y mapean a clases fuertemente tipadas en lugar de leer cadenas sueltas del `appsettings`.
+*   **Paginación integrada:** Los listados devuelven objetos estructurados con soporte para páginas.
 
 ---
 
-## 5. Guía de Instalación y Configuración
+## 4. Primeros Pasos (Getting Started)
 
-### Prerrequisitos
-1.  **.NET 10 SDK** instalado.
-2.  Un proyecto en **Supabase** (Local vía CLI o en la Nube).
+### 4.1 Requisitos Previos
+1. **.NET 10 SDK** (`dotnet --version` para verificar).
+2. **Supabase CLI** (para desarrollo local) o una cuenta en Supabase Cloud.
+3. Editor de código (VS Code recomendado con extensión **REST Client**).
 
-### Paso 1: Configurar Base de Datos y RLS en Supabase
-Ejecuta el siguiente SQL en el editor de Supabase para crear la tabla y configurar las Políticas de Seguridad a Nivel de Fila (RLS):
+### 4.2 Configuración de Variables de Entorno
+Este proyecto usa variables de entorno para las credenciales de Supabase. **Nunca deben estar hardcodeadas.**
 
+**Opción A: Archivo `.env` (Recomendado para desarrollo local)**
+1. Crea un archivo `.env` en la raíz del proyecto (`cp .env.example .env`).
+2. Edítalo con tus credenciales:
+   ```env
+   SUPABASE_URL=http://127.0.0.1:54321
+   SUPABASE_KEY=tu-anon-key-aqui
+   ```
+*(Nota: El archivo `.env` está en el `.gitignore` para no subir secretos al repositorio).*
+
+**Opción B: Variables del Sistema**
+```bash
+# macOS / Linux
+export SUPABASE_URL="http://127.0.0.1:54321"
+export SUPABASE_KEY="tu-anon-key-aqui"
+
+# Windows (PowerShell)
+$env:SUPABASE_URL="http://127.0.0.1:54321"
+$env:SUPABASE_KEY="tu-anon-key-aqui"
+```
+
+### 4.3 Crear Tabla en Base de Datos
+Ejecuta este SQL en el **SQL Editor** de Supabase (Local o Cloud):
 ```sql
--- 1. Crear Tabla
-CREATE TABLE public.products (
+CREATE TABLE IF NOT EXISTS public.products (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
-    price DECIMAL(10, 2) NOT NULL,
+    price DECIMAL(10, 2) NOT NULL DEFAULT 0,
     description TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 2. Habilitar Seguridad (RLS)
-ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
-
--- 3. Políticas de Acceso
--- Lectura: Todos pueden leer
-CREATE POLICY "Lectura publica" ON public.products FOR SELECT USING (true);
--- Escritura/Edición/Borrado: Solo usuarios con token JWT válido
-CREATE POLICY "Insertar autenticados" ON public.products FOR INSERT WITH CHECK (auth.role() = 'authenticated');
-CREATE POLICY "Actualizar autenticados" ON public.products FOR UPDATE USING (auth.role() = 'authenticated');
-CREATE POLICY "Borrar autenticados" ON public.products FOR DELETE USING (auth.role() = 'authenticated');
+-- Para desarrollo: deshabilitar RLS temporalmente
+ALTER TABLE public.products DISABLE ROW LEVEL SECURITY;
 ```
-*Nota: Asegúrate de habilitar "Email" en Authentication -> Providers en tu panel de Supabase.*
 
-### Paso 2: Variables de Entorno y `appsettings.json`
-Por seguridad, configura variables de entorno en tu SO:
+### 4.4 Restaurar, Probar y Ejecutar
+Abre la terminal en la raíz del proyecto:
 ```bash
-export SUPABASE_URL="https://tu-proyecto.supabase.co"
-export SUPABASE_KEY="tu-anon-key"
-```
-El `appsettings.json` referenciará estas variables (o puedes pegarlas directamente para pruebas locales):
-```json
-{
-  "Supabase": {
-    "Url": "${SUPABASE_URL}",
-    "Key": "${SUPABASE_KEY}"
-  }
-}
-```
+# 1. Instalar dependencias
+cd src/StoreDemoApiSupabase
+dotnet restore
 
-### Paso 3: Ejecutar y Probar
-```bash
-dotnet run --project src/StoreDemoApiSupabase
+# 2. (Opcional) Ejecutar pruebas unitarias
+cd ../../tests/StoreDemoApiSupabase.Tests
+dotnet restore
+dotnet test
+
+# 3. Ejecutar la API
+cd ../../src/StoreDemoApiSupabase
+dotnet run
 ```
-1.  **Scalar (Documentación UI):** Navega a `http://localhost:5000/scalar` para ver y probar la API desde el navegador.
-2.  **VS Code `.http`:** Usa el archivo `StoreDemoApiSupabase.http` incluido para enviar peticiones directamente desde tu editor (requiere extensión REST Client).
+Si todo es correcto, verás en consola que el servidor está escuchando en `http://localhost:5000` y el Health Check responde 200 OK.
 
 ---
 
-## 6. Referencia de Endpoints
+## 5. Referencia de Endpoints y Pruebas
+
+Puedes probar la API usando la interfaz interactiva en **`http://localhost:5000/scalar`**, usando el archivo `StoreDemoApiSupabase.http` incluido, o vía `curl`.
 
 ### 🔐 Autenticación (`/auth`)
-*   `POST /auth/register` - Recibe `{ email, password, name }`. Devuelve JWT.
-*   `POST /auth/login` - Recibe `{ email, password }`. Devuelve JWT.
-*   `POST /auth/logout` - Requiere Auth. Cierra la sesión.
-*   `GET /auth/me` - Requiere Auth. Devuelve información del usuario actual.
+| Método | Endpoint | Requiere Auth | Descripción |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/auth/register` | No | Recibe `{ email, password, name }`. Devuelve JWT. |
+| `POST` | `/auth/login` | No | Recibe `{ email, password }`. Devuelve JWT. |
+| `POST` | `/auth/logout` | **Sí** | Invalida la sesión actual. |
+| `GET` | `/auth/me` | **Sí** | Devuelve información del usuario autenticado. |
 
 ### 📦 Productos (`/products`)
-*   `GET /products` - Lista todos (Paginado). No requiere auth.
-*   `GET /products/{id:int}` - Obtiene uno. No requiere auth.
-*   `POST /products` - Crea producto. **Requiere Auth**. Recibe `{ name, price, description }`.
-*   `PUT /products/{id:int}` - Actualiza producto. **Requiere Auth**.
-*   `DELETE /products/{id:int}` - Borra producto. **Requiere Auth**.
+| Método | Endpoint | Requiere Auth | Descripción |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/products` | No | Lista todos los productos (Paginado). |
+| `GET` | `/products/{id}` | No | Obtiene un producto por ID. |
+| `POST` | `/products` | **Sí** | Crea producto. Recibe `{ name, price, description }`. |
+| `PUT` | `/products/{id}` | **Sí** | Actualiza un producto existente. |
+| `DELETE`| `/products/{id}` | **Sí** | Elimina un producto. |
 
 ---
 
-## 7. Cómo Extender el Proyecto (Ej. Crear Entidad "Order")
+## 6. Configuración para Producción (Despliegue)
 
-Sigue siempre este orden (de adentro hacia afuera) para no romper la Arquitectura Limpia:
+Para subir esta API a un entorno productivo, sigue estos pasos críticos de seguridad:
+
+1. **Variables de Entorno Productivas:** Configura `SUPABASE_URL` y `SUPABASE_KEY` (tu *production-anon-key*) en tu proveedor de hosting (Azure, AWS, Render, etc.).
+2. **CORS:** Restringe los orígenes permitidos en `ServiceCollectionExtensions.cs`:
+   ```csharp
+   policy.WithOrigins("https://tu-dominio-frontend.com").AllowAnyMethod().AllowAnyHeader();
+   ```
+3. **Habilitar Políticas RLS en Supabase:**
+   Protege tu base de datos ejecutando esto en Supabase:
+   ```sql
+   ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+
+   -- Lectura pública
+   CREATE POLICY "read_products" ON products FOR SELECT USING (true);
+
+   -- Mutaciones solo para usuarios autenticados con JWT válido
+   CREATE POLICY "auth_insert" ON products FOR INSERT WITH CHECK (auth.role() = 'authenticated');
+   CREATE POLICY "auth_update" ON products FOR UPDATE USING (auth.role() = 'authenticated');
+   CREATE POLICY "auth_delete" ON products FOR DELETE USING (auth.role() = 'authenticated');
+   ```
+
+---
+
+## 7. Guía: Cómo Extender el Proyecto (Ej. Entidad "Order")
+
+Sigue siempre este orden (de adentro hacia afuera) para mantener la limpieza arquitectónica:
 
 1.  **Dominio:** Crea `Entities/Order.cs`.
-2.  **Infraestructura:** Crea el modelo de BD `OrderModel.cs` y los métodos de mapeo (`ToDomain`/`ToModel`).
-3.  **Aplicación (Contratos):** Crea `IOrderRepository.cs` e `IOrderService.cs`.
-4.  **Infraestructura (Datos):** Crea `SupabaseOrderRepository.cs` implementando la interfaz.
-5.  **Aplicación (Lógica):** Crea los DTOs (`CreateOrderRequest.cs`), el validador (`CreateOrderRequestValidator.cs`) y el servicio (`OrderService.cs`).
-6.  **API (Configuración):** Registra el repositorio, servicio y validador en `ServiceCollectionExtensions.cs`.
-7.  **API (Rutas):** Crea `OrderEndpoints.cs`, define el grupo `MapGroup("/orders")` y mapea en `Program.cs`.
+2.  **Infraestructura (Model):** Crea el modelo de BD `OrderModel.cs` y los extension methods de mapeo (`ToDomain` / `ToModel`).
+3.  **Aplicación (Contratos):** Crea las interfaces `IOrderRepository.cs` e `IOrderService.cs`.
+4.  **Infraestructura (Datos):** Crea `SupabaseOrderRepository.cs` implementando su interfaz.
+5.  **Aplicación (Lógica):** Crea los DTOs (`CreateOrderRequest.cs`), el validador (`CreateOrderRequestValidator.cs`) y el servicio real (`OrderService.cs`).
+6.  **API (Configuración):** Registra el repositorio, servicio y validador en la Inyección de Dependencias (`ServiceCollectionExtensions.cs`).
+7.  **API (Rutas):** Crea `OrderEndpoints.cs`, define `MapGroup("/orders")` y mapea el endpoint en `Program.cs`.
 
 ---
 
 ## 8. Solución de Problemas (Troubleshooting)
 
-| Error | Causa y Solución |
+| Error / Problema | Causa y Solución |
 | :--- | :--- |
-| **`Address already in use (Puerto 5000)`** | En macOS, AirPlay ocupa el puerto 5000. Desactiva AirPlay en Preferencias o usa `dotnet run --urls "http://localhost:5001"`. |
-| **`RLS permission denied (403/500)`** | Supabase bloqueó la acción. Asegúrate de enviar el header `Authorization: Bearer <token>` y que creaste las políticas RLS correctamente. |
-| **`Failed to initialize Supabase`** | Revisa que la URL y la llave en `appsettings.json` son correctas. Usa siempre la **Anon/Public Key**, NO la Service Role Key. |
-| **No se muestran errores de validación** | Verifica que registraste el validador en la DI y que pusiste `.AddFluentValidationFilter<T>()` en el Endpoint. |
-| **`Table 'products' not found`** | No has creado la tabla en el SQL Editor de Supabase. Vuelve al Paso 1. |
+| **`Address already in use (Puerto 5000)`** | En macOS, AirPlay ocupa el puerto 5000. Desactívalo en *Preferencias > AirDrop y Handoff* o ejecuta con: `dotnet run --urls "http://localhost:5001"`. |
+| **`RLS permission denied (403/500)`** | Supabase bloqueó la acción. Asegúrate de estar enviando el header `Authorization: Bearer <token>` y de haber creado las políticas RLS. |
+| **`Failed to initialize Supabase`** | Revisa que la URL y la llave cargaron bien. Asegúrate de usar la **Anon/Public Key**, NUNCA la Service Role Key en el cliente. |
+| **No se muestran errores de validación** | Verifica que registraste el validador en la Inyección de Dependencias y que agregaste `.AddFluentValidationFilter<T>()` en el Endpoint. |
+| **`Table 'products' not found`** | No has creado la tabla en Supabase. Regresa al paso 4.3 de esta guía. |

@@ -13,17 +13,22 @@ public class AuthService(ISupabaseClientFactory clientFactory, ILogger<AuthServi
     {
         logger.LogInformation("Registering user {Email}", request.Email);
 
-        var session = await Client.Auth.SignUp(request.Email, request.Password);
-
+        var session = await Client.Auth.SignUp(request.Email, request.Password) ?? throw new InvalidOperationException("Session missing from Supabase response");
         if (session.User == null)
             throw new InvalidOperationException("User data missing from Supabase session");
+
+        ArgumentNullException.ThrowIfNull(session.AccessToken);
+        ArgumentNullException.ThrowIfNull(session.RefreshToken);
+        ArgumentNullException.ThrowIfNull(session.TokenType);
+        ArgumentNullException.ThrowIfNull(session.User.Id);
+        ArgumentNullException.ThrowIfNull(session.User.Email);
 
         return new AuthResponse(
             session.AccessToken,
             session.RefreshToken,
             session.TokenType,
             (int)session.ExpiresIn,
-            new UserDto(session.User.Id, session.User.Email!)
+            new UserDto(session.User.Id, session.User.Email)
         );
     }
 
@@ -33,17 +38,22 @@ public class AuthService(ISupabaseClientFactory clientFactory, ILogger<AuthServi
 
         try
         {
-            var session = await Client.Auth.SignIn(request.Email, request.Password);
-
+            var session = await Client.Auth.SignIn(request.Email, request.Password) ?? throw new InvalidOperationException("Session missing from Supabase response");
             if (session.User == null)
                 throw new InvalidOperationException("User data missing from Supabase session");
+
+            ArgumentNullException.ThrowIfNull(session.AccessToken);
+            ArgumentNullException.ThrowIfNull(session.RefreshToken);
+            ArgumentNullException.ThrowIfNull(session.TokenType);
+            ArgumentNullException.ThrowIfNull(session.User.Id);
+            ArgumentNullException.ThrowIfNull(session.User.Email);
 
             return new AuthResponse(
                 session.AccessToken,
                 session.RefreshToken,
                 session.TokenType,
                 (int)session.ExpiresIn,
-                new UserDto(session.User.Id, session.User.Email!)
+                new UserDto(session.User.Id, session.User.Email)
             );
         }
         catch (Exception ex)
@@ -64,9 +74,12 @@ public class AuthService(ISupabaseClientFactory clientFactory, ILogger<AuthServi
         var session = Client.Auth.CurrentSession;
         if (session?.User == null) return null;
 
+        ArgumentNullException.ThrowIfNull(session.User.Id);
+        ArgumentNullException.ThrowIfNull(session.User.Email);
+
         return new UserResponse(
             session.User.Id,
-            session.User.Email!,
+            session.User.Email,
             session.User.CreatedAt
         );
     }
